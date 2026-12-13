@@ -303,7 +303,8 @@ class HudCanvas(QWidget):
             p.drawLine(QLineF(x0, y0 + sy * cut, x0 + sx * cut, y0))
         p.setFont(px_font(10, QFont.Weight.DemiBold, spacing=2.2))
         p.setPen(QPen(blend(C.PRI, 0.55)))
-        p.drawText(QRectF(m + 24, m + 8, 260, 16), Qt.AlignmentFlag.AlignVCenter, "ULTRON  //  NEURAL INTERFACE")
+        p.drawText(QRectF(m + 24, m + 8, 260, 16), Qt.AlignmentFlag.AlignVCenter,
+                   f"{(self._assistant_name or 'ULTRON').upper()}  //  NEURAL INTERFACE")
         p.end()
         return pm
 

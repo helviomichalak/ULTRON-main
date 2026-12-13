@@ -48,3 +48,8 @@ desktop.ini
 logs/
 downloads/
 screenshots/
+
+# PyInstaller (Sahrah)
+build/
+dist/
+compilar_sahrah.log
