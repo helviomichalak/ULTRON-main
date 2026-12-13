@@ -428,3 +428,23 @@ The long-term vision extends beyond software: connecting artificial intelligence
 ### ⚡ ULTRON
 
 *ProjectJarvisTech.*
+
+## Using Claude (Anthropic) or DeepSeek instead of Gemini
+
+This fork adds a native **Anthropic Claude** provider (`providers/llm_anthropic.py`),
+talking to Claude's own Messages API with full tool calling, image input and streaming.
+
+1. Run `python main.py`. On the first-run screen you can leave the Gemini key empty.
+2. Open **⚙ → ENGINE & PROVIDERS**.
+3. For the conversation engine choose the pipeline (speech-to-text → LLM → voice) and,
+   in the **LLM** slot, pick **Anthropic Claude**. Paste your key from
+   console.anthropic.com and choose a model (`claude-haiku-5-5` answers fastest;
+   press REFRESH to list every model on your account). Press TEST.
+4. Optionally point background requests (screen reading, research, agents) at the
+   same provider in that panel.
+
+**DeepSeek** needed no new code: pick **DeepSeek** in the same LLM slot and paste your
+key from platform.deepseek.com (model `deepseek-chat`).
+
+Note: grounded web search ("SEARCH" tier) still uses Google, because it relies on
+Gemini's grounding metadata.
