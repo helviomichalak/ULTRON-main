@@ -1,0 +1,6 @@
+.venv-avatar/
+.ort-directml/
+_work/
+clips/
+*.mp4
+resultado_*.txt
