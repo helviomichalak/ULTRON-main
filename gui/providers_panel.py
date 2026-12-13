@@ -815,7 +815,16 @@ class ProvidersOverlay(_HudOverlay):
             brow.addWidget(self._btn(
                 ("⌃ LESS" if self._more.get(pid) else "⌄ MORE"),
                 lambda _=0, p=pid: self._toggle_more(p)))
-        if not decl.get("_available", True) and decl.get("install"):
+        # A provider can be "available" (listed) while the backend chosen in
+        # this row still needs a package — Whisper's local entry needs
+        # faster-whisper even though its API entry needs nothing. Offer the
+        # button in that case too, or the only fix is a terminal.
+        from importlib.util import find_spec as _find_spec
+        _mod = decl.get("install_module")
+        _entry = pid.partition("@")[2] or pid
+        _pkg_missing = bool(_mod) and _entry in decl.get("install_entries", (_entry,)) \
+            and _find_spec(_mod) is None
+        if (not decl.get("_available", True) or _pkg_missing) and decl.get("install"):
             brow.addWidget(self._btn(f"INSTALL {decl['install']}",
                                      lambda _=0, p=pid: self._install(p), C.ACC2))
         brow.addStretch(1)

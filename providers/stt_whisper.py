@@ -309,6 +309,9 @@ PROVIDER = {
     # nothing installed at all.
     "requires": (),
     "install": "faster-whisper",
+    # Only the local entry needs it; the panel shows INSTALL there when missing.
+    "install_module": "faster_whisper",
+    "install_entries": ("local",),
     # Hearing, named the way somebody choosing it would name it. The local entry
     # is first and is the one that needs no account, no key and no connection.
     "catalog": (
