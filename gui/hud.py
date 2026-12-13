@@ -47,6 +47,11 @@ except Exception:      # pragma: no cover — falls back to core.avatar's head
     UltronAvatar = None
 
 try:
+    from gui.human_avatar import HumanAvatar
+except Exception:      # pragma: no cover — the holographic head still draws
+    HumanAvatar = None
+
+try:
     from gui.reactor import Reactor3D
 except Exception:      # pragma: no cover — the classic core still draws
     Reactor3D = None
@@ -98,6 +103,9 @@ class HudCanvas(QWidget):
         except Exception:
             self.hud_style = "face"
         self._core_phase = 0.0
+        # The realistic face (gui/human_avatar.py) is built only when that style
+        # is chosen, so its decoded clips cost no memory for anyone else.
+        self._human = None
 
         self._tick       = 0
         self._scale      = 1.0
@@ -349,7 +357,11 @@ class HudCanvas(QWidget):
         # starts talking. Same lesson the head's sway taught.
         self._core_phase += min(0.10, max(0.0, dt))
 
-        if self._avatar is not None and self.hud_style == "face":
+        human = self._human_ready()
+        if human is not None:
+            human.step(dt, self.speaking and not self.muted)
+        if self._avatar is not None and (self.hud_style == "face"
+                                         or (self.hud_style == "human" and human is None)):
             self._avatar.step(dt, amp, speaking=self.speaking,
                               muted=self.muted, state=self.state,
                               v_open=v_open, v_wide=v_wide or 0.0,
@@ -400,7 +412,7 @@ class HudCanvas(QWidget):
         # so a sleeping HUD stops pinning a CPU core. The visuals stay smooth
         # either way because the animation state keeps stepping at 60 Hz.
         self._paint_tick = (self._paint_tick + 1) % 6
-        active = (self.speaking or amp > 0.02
+        active = (self.speaking or amp > 0.02 or self.hud_style == "human"
                   or self.state in ("THINKING", "PROCESSING"))
         if _blinked or (self._paint_tick % 2 == 0 if active
                         else self._paint_tick % 3 == 0):
@@ -410,6 +422,18 @@ class HudCanvas(QWidget):
             # so it picks up mid-motion instead of snapping when you come back.
             if self._on_screen():
                 self.update()
+
+    def _human_ready(self):
+        """The realistic face when it is the chosen style and its clips have
+        loaded; otherwise None, and the holographic head draws instead."""
+        if self.hud_style != "human" or HumanAvatar is None:
+            return None
+        if self._human is None:
+            try:
+                self._human = HumanAvatar()
+            except Exception:
+                self._human = False
+        return self._human if self._human and self._human.available() else None
 
     def _on_screen(self) -> bool:
         """True only when this canvas can actually be seen by the user."""
@@ -638,7 +662,14 @@ class HudCanvas(QWidget):
         band_t = 30.0
         band_h = max(60.0, sy - 14.0 - band_t)
 
-        if self._avatar is not None and self.hud_style == "face":
+        human = self._human_ready()
+        if human is not None:
+            side = min(fw * 0.66, band_h)
+            rect = QRectF(cx - side / 2, band_t + (band_h - side) / 2, side, side)
+            accent = (qcol(C.MUTED_C) if self.muted else qcol(C.ACC) if self.speaking
+                      else qcol(C.GREEN) if self.state == "LISTENING" else qcol(C.PRI))
+            human.paint(p, rect, accent, self.speaking)
+        elif self._avatar is not None and self.hud_style in ("face", "human"):
             span = self._avatar.SPAN
             radius = min(fw * 0.355, band_h / (span + 0.08))
             face_cy = band_t + (band_h - span * radius) / 2 + radius
