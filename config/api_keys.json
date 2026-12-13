@@ -12,7 +12,7 @@
                 "catalog": "local",
                 "model": "base",
                 "device": "cpu",
-                "language": "English",
+                "language": "",
                 "download_root": ""
             },
             "openai_compat@gemini": {

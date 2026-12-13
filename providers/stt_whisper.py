@@ -77,12 +77,45 @@ def _threads() -> int:
     return max(1, min(8, n // 2))
 
 
+
+# Whisper wants ISO codes ("en", "pt"); the settings and the rest of the app
+# sometimes hold a language NAME ("English", "Portuguese", "Português"), which
+# faster-whisper rejects with ValueError on every utterance. Names are turned
+# into codes here; anything unrecognised means "detect it" rather than a crash.
+_LANG_NAMES = {
+    "english": "en", "inglês": "en", "ingles": "en",
+    "portuguese": "pt", "português": "pt", "portugues": "pt",
+    "brazilian portuguese": "pt", "portuguese (brazil)": "pt", "pt-br": "pt",
+    "spanish": "es", "español": "es", "espanol": "es", "espanhol": "es",
+    "french": "fr", "français": "fr", "francês": "fr",
+    "german": "de", "deutsch": "de", "alemão": "de",
+    "italian": "it", "italiano": "it",
+    "japanese": "ja", "chinese": "zh", "mandarin": "zh", "korean": "ko",
+    "russian": "ru", "arabic": "ar", "hindi": "hi", "dutch": "nl",
+    "polish": "pl", "turkish": "tr", "ukrainian": "uk",
+    "auto": "", "automatic": "", "detect": "", "any": "",
+}
+
+
+def _lang_code(value: str) -> str:
+    v = (value or "").strip()
+    if not v:
+        return ""
+    low = v.lower()
+    if low in _LANG_NAMES:
+        return _LANG_NAMES[low]
+    base = low.replace("_", "-").split("-")[0]
+    if len(base) in (2, 3) and base.isalpha():
+        return base
+    print(f"[STT] unknown language {v!r} - detecting it instead")
+    return ""
+
 class WhisperSTT:
     def __init__(self, cfg: dict):
         self.backend = (cfg.get("backend") or "local").strip().lower()
         self.model_name = (cfg.get("model") or DEFAULT_MODEL).strip()
         self.device = (cfg.get("device") or "cpu").strip().lower()
-        self.language = (cfg.get("language") or "").strip()
+        self.language = _lang_code(cfg.get("language") or "")
         self.base_url = (cfg.get("base_url") or "").strip()
         self.api_key = (cfg.get("api_key") or "").strip()
         self.download_root = (cfg.get("download_root") or "").strip() or None
@@ -238,7 +271,7 @@ class WhisperSTT:
         if audio.duration_s(pcm, sample_rate) < 0.25:
             return ""
         if language:
-            self.language = language
+            self.language = _lang_code(language)
 
         if self.backend == "api":
             return await asyncio.to_thread(self._api_blocking, pcm, sample_rate)
