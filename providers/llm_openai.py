@@ -454,6 +454,21 @@ class OpenAICompatLLM:
             # 2026-11-04: 3.5-flash first word ~2.4 s -> ~1.6 s at "low";
             # the Lite models answer as well with no thinking at all.
             body["reasoning_effort"] = "none" if "lite" in self.model else "low"
+        if "api.deepseek.com" in self.base:
+            # DeepSeek's current models think before answering unless told not
+            # to, and in that mode every request that carries tools must send
+            # back each earlier assistant turn's `reasoning_content` — or the
+            # API answers 400 "The `reasoning_content` in the thinking mode
+            # must be passed back". The pipeline keeps no reasoning in its
+            # history, so thinking is switched off (also the faster choice for
+            # a spoken reply), and any assistant turn in the history gets an
+            # empty `reasoning_content` so turns made before this setting, or
+            # by another provider, are still accepted.
+            body["thinking"] = {"type": "disabled"}
+            body["messages"] = [
+                dict(m, reasoning_content=m.get("reasoning_content") or "")
+                if isinstance(m, dict) and m.get("role") == "assistant" else m
+                for m in messages]
         if "minimax" in self.base:
             # MiniMax's M2 models put their thinking inline as <think>…</think>
             # unless asked not to. The pipeline filters that out of speech, but
