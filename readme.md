@@ -1,3 +1,53 @@
+# Sahrah
+
+**Sahrah** é um fork do [ULTRON](https://github.com/ProjectJarvisTech/ULTRON-main): a mesma assistente de voz para Windows, com outro nome, um rosto humano realista, suporte a Claude e DeepSeek e um executável próprio (`Sahrah.exe`).
+
+## O que mudou em relação ao ULTRON original
+
+### Modelos de IA
+- **Claude (Anthropic) nativo**: conector novo `providers/llm_anthropic.py`, falando direto com a API de mensagens da Anthropic, com streaming, imagens e chamada de ferramentas. Aparece como "Anthropic Claude" em ⚙ → ENGINE & PROVIDERS.
+- **DeepSeek funcionando com ferramentas**: o modo de raciocínio do DeepSeek é desligado e o campo `reasoning_content` é enviado nas mensagens anteriores, o que corrige o erro 400 "The reasoning_content in the thinking mode must be passed back".
+- **Sem Gemini**: com a chave do Gemini em branco, a Sahrah roda só com DeepSeek ou Claude para pensar, Whisper para ouvir e a voz do Windows ou da ElevenLabs para falar.
+
+### Voz
+- **Whisper aceita nomes de idioma**: "English", "Português" e "pt-BR" viram os códigos que a Whisper espera, e um idioma desconhecido passa a ser detectado sozinho em vez de quebrar.
+- **Botão INSTALL da Whisper local**: o painel agora oferece instalar o `faster-whisper` quando ele falta. Antes, o botão não aparecia.
+- **`Iniciar ULTRON.bat`**: abre o app com um duplo clique e instala o `faster-whisper` na primeira vez, se faltar.
+
+### Avatar humano
+- **Novo estilo de tela "HUMAN AVATAR"** (`gui/human_avatar.py`): troca a cabeça holográfica por um rosto realista. Um vídeo parado em loop toca enquanto ela ouve, e vídeos falando tocam enquanto ela fala, com transição suave. A foto aparece já ao abrir, e a cabeça holográfica só volta se o avatar falhar.
+- **Ferramentas em `avatar/`**: `Testar avatar.bat` mede a placa de vídeo, e `Gerar clipes.bat` cria os vídeos a partir de uma foto com o modelo [talkinghead](https://github.com/Ampixa/talkinghead) (Apache-2.0), pelo DirectML, num ambiente separado.
+- **Por que vídeos pré-gerados**: numa GTX 1080 Ti o modelo é cerca de 3 vezes mais lento que a fala, então os vídeos são gerados uma vez só. A boca se mexe como numa fala real, mas não forma as palavras exatas.
+
+### Integração com o Claude
+- **Plugin `claude_code`**: por voz ("pede pro Claude Code corrigir o site no projeto hm-site"), roda o Claude Code em segundo plano dentro de uma pasta de projeto e fala o resultado. Continua a mesma conversa por projeto, e a permissão é configurável (`acceptEdits`, `plan` etc.).
+- **Plugin `claude_chat`**: manda mensagens para o app do Claude aberto no PC ("manda pro Claude...") e lê a última resposta na tela ("o que o Claude respondeu?"). As mensagens chegam marcadas com `[via ULTRON]`.
+
+### App para Windows
+- **`Sahrah.spec` + `Compilar Sahrah.bat`**: geram `dist\Sahrah\Sahrah.exe`, que roda sem Python instalado, e `Sahrah-diagnostico.exe`, que mostra os erros num console. A compilação também cria os atalhos "Sahrah" na Área de Trabalho e no Menu Iniciar, com ícone próprio (`config/sahrah.ico`).
+- **Nome da assistente na tela**: o título da interface usa o nome configurado ("SAHRAH // NEURAL INTERFACE"), e o botão HUD alterna entre rosto animado, humano e reator.
+
+## O que não está no repositório
+- **Chaves de API**: o `config/api_keys.json` do repositório está vazio. As chaves ficam só no seu PC.
+- **Foto e vídeos do avatar** (`avatar/rosto_*.png`, `avatar/clips/`): são gerados localmente e ignorados pelo git.
+- **Saída da compilação** (`build/`, `dist/`).
+
+## Instalação rápida (Windows)
+```powershell
+git clone https://github.com/helviomichalak/ULTRON-main.git
+cd ULTRON-main
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe setup.py
+```
+Depois:
+1. Dê duplo clique em `Iniciar ULTRON.bat`.
+2. Em ⚙ → ENGINE & PROVIDERS → MY OWN SETUP, configure o THINKING com DeepSeek ou Claude.
+3. Em CUSTOMISE ASSISTANT, mude o nome para Sahrah.
+4. Para o avatar, rode `avatar\Testar avatar.bat` e depois `avatar\Gerar clipes.bat`.
+5. Para o executável, rode `Compilar Sahrah.bat`.
+
+---
+
 # ⚡ ULTRON — Advanced Personal AI & Autonomous Intelligence System
 
 ### Beyond Voice Assistants. Beyond Automation. A New Level of Human–Computer Interaction.
