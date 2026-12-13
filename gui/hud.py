@@ -106,6 +106,9 @@ class HudCanvas(QWidget):
         # The realistic face (gui/human_avatar.py) is built only when that style
         # is chosen, so its decoded clips cost no memory for anyone else.
         self._human = None
+        self._human_err = ""
+        if self.hud_style == "human":
+            self._human_ready()          # start decoding now, not on the first paint
 
         self._tick       = 0
         self._scale      = 1.0
@@ -434,7 +437,18 @@ class HudCanvas(QWidget):
                 self._human = HumanAvatar()
             except Exception:
                 self._human = False
+        if self._human and self._human.error and self._human.error != self._human_err:
+            self._human_err = self._human.error
+            print(f"[Avatar] {self._human_err}")
         return self._human if self._human and self._human.available() else None
+
+    def _human_failed(self) -> bool:
+        """The human style cannot show a face at all: no avatar module, or it
+        gave up with nothing to draw. Only then does the old head stand in."""
+        h = self._human
+        if HumanAvatar is None or h is False:
+            return True
+        return bool(h is not None and h.error and not h.available())
 
     def _on_screen(self) -> bool:
         """True only when this canvas can actually be seen by the user."""
@@ -670,6 +684,8 @@ class HudCanvas(QWidget):
             accent = (qcol(C.MUTED_C) if self.muted else qcol(C.ACC) if self.speaking
                       else qcol(C.GREEN) if self.state == "LISTENING" else qcol(C.PRI))
             human.paint(p, rect, accent, self.speaking)
+        elif self.hud_style == "human" and not self._human_failed():
+            pass        # the face photo is a moment away: show nothing rather than the old head
         elif self._avatar is not None and self.hud_style in ("face", "human"):
             span = self._avatar.SPAN
             radius = min(fw * 0.355, band_h / (span + 0.08))

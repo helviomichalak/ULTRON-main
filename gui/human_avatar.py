@@ -34,6 +34,7 @@ from PyQt6.QtCore import QRectF, Qt
 from PyQt6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen
 
 CLIPS_DIR = Path(__file__).resolve().parent.parent / "avatar" / "clips"
+STILLS = ("rosto_1024_natural.png", "rosto_1024_nitido.png")
 
 
 class HumanAvatar:
@@ -55,6 +56,7 @@ class HumanAvatar:
         self._prev: bytes | None = None
         self._fade = 0.0
         self._cache: dict[int, QImage] = {}
+        self._still: bytes | None = None      # the photo, shown until the clips are in
         threading.Thread(target=self._load, name="human-avatar-load", daemon=True).start()
 
     # ── loading (worker thread: bytes only) ──────────────────────────────────
@@ -84,24 +86,62 @@ class HumanAvatar:
             cap.release()
         return frames
 
+    def _load_still(self) -> None:
+        """The face photo, at once — decoding the clips takes seconds, and the
+        HUD should show this face from the first frame, not the old head."""
+        import cv2
+        for name in STILLS:
+            path = self.dir.parent / name
+            if path.exists():
+                img = cv2.imread(str(path))
+                if img is not None:
+                    h, w = img.shape[:2]
+                    s = min(h, w)
+                    img = cv2.resize(img[(h - s) // 2:(h - s) // 2 + s, (w - s) // 2:(w - s) // 2 + s],
+                                     (self.SIZE, self.SIZE), interpolation=cv2.INTER_AREA)
+                    ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, self.JPEG_Q])
+                    if ok:
+                        self._still = buf.tobytes()
+                        return
+        # No photo beside the clips: the first frame of the idle clip will do.
+        idle = self.dir / "idle.mp4"
+        if idle.exists():
+            cap = cv2.VideoCapture(str(idle))
+            ok, img = cap.read()
+            cap.release()
+            if ok:
+                ok, buf = cv2.imencode(".jpg", cv2.resize(img, (self.SIZE, self.SIZE)),
+                                       [cv2.IMWRITE_JPEG_QUALITY, self.JPEG_Q])
+                if ok:
+                    self._still = buf.tobytes()
+
     def _load(self) -> None:
         try:
+            self._load_still()
             if not self.clips_present(self.dir):
                 self.error = f"no clips in {self.dir}"
                 return
+            # Idle first: it is what shows while ULTRON is quiet, and it makes
+            # the face move a few seconds sooner. Talking clips follow.
             idle = self._read(self.dir / "idle.mp4")
-            talk = [f for f in (self._read(p) for p in sorted(self.dir.glob("talk_*.mp4"))) if f]
-            if not idle or not talk:
-                self.error = "the clips could not be decoded"
+            if not idle:
+                self.error = f"could not decode {self.dir / 'idle.mp4'} (OpenCV video support missing?)"
                 return
-            self._idle, self._talk = idle, talk
+            self._idle = idle
             self._clip = idle
             self._ready = True
+            for p in sorted(self.dir.glob("talk_*.mp4")):
+                frames = self._read(p)
+                if frames:
+                    self._talk.append(frames)
+            if not self._talk:
+                self.error = "the talking clips could not be decoded; the idle clip plays instead"
         except Exception as e:          # never let the HUD die over a video
             self.error = f"{type(e).__name__}: {e}"
 
     def available(self) -> bool:
-        return self._ready
+        """True as soon as there is a face to show — the photo, then the clips."""
+        return self._ready or self._still is not None
 
     # ── animation (Qt thread, called from HudCanvas._step) ───────────────────
     def _frame(self) -> bytes:
@@ -129,6 +169,8 @@ class HumanAvatar:
         if not self._ready:
             return
         dt = min(max(dt, 0.0), 0.1)
+        if not self._talk:
+            speaking = False            # talking clips still loading: keep the idle loop
         if speaking and self._mode == "idle":
             self._switch("talk")
         elif not speaking and self._mode == "talk":
@@ -151,7 +193,7 @@ class HumanAvatar:
         return img
 
     def paint(self, p: QPainter, rect: QRectF, accent: QColor, active: bool) -> None:
-        if not self._ready:
+        if not self.available():
             return
         p.save()
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
@@ -163,7 +205,7 @@ class HumanAvatar:
         if self._fade > 0.0 and self._prev is not None:
             p.drawImage(rect, self._image(self._prev))
             p.setOpacity(1.0 - self._fade)
-        p.drawImage(rect, self._image(self._frame()))
+        p.drawImage(rect, self._image(self._frame() if self._ready else self._still))
         p.setOpacity(1.0)
         p.setClipping(False)
         glow = QColor(accent)
