@@ -5,12 +5,13 @@
 # never be.
 
 # ── Secrets. Committing any of these publishes them. ──────────────────────────
-config/api_keys.json          # your Gemini API key, plus per-plugin credentials
-config/certs/                 # the dashboard's TLS private key and certificate
-config/whatsapp_web/          # a LINKED WhatsApp session — committing it hands
-                              # somebody your WhatsApp account, not just a key
-**/token*.json                # Google OAuth tokens (Gmail / Calendar plugins)
-**/client_secret*.json        # Google OAuth client secrets
+# NOTE: git has no inline comments — a trailing "  # ..." would become part of
+# the pattern and match nothing. Keep every reason on its own line above.
+config/api_keys.json
+config/certs/
+config/whatsapp_web/
+**/token*.json
+**/client_secret*.json
 *credentials*.json
 .env
 .env.*
@@ -49,7 +50,21 @@ logs/
 downloads/
 screenshots/
 
+# Avatar: rosto e clipes ficam versionados; venvs, backups e saidas locais nao
+avatar/_backup*/
+avatar/.venv-avatar/
+avatar/.ort-directml/
+avatar/_work/
+avatar/*.mp4
+avatar/resultado_*.txt
+
+# Backups locais (agente / build anterior) e copias de configuracao
+.jarvis_backup/
+_backup_agente_2257/
+config/*.BACKUP.json
+
 # PyInstaller (Sahrah)
 build/
 dist/
+dist_stage/
 compilar_sahrah.log
